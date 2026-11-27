@@ -22,7 +22,7 @@ def precision(c: dict) -> float:
 def recall(c: dict) -> float:
     return _safe_div(c["tp"], c["tp"] + c["fn"])
 
-def f_beta(c: dict, beta: float = 1.0) -> float:
+def _f_beta(c: dict, beta: float = 1.0) -> float:
     p, r = precision(c), recall(c)
     b2 = beta ** 2
     return _safe_div((1 + b2) * p * r, b2 * p + r)
@@ -32,7 +32,7 @@ def summarize(c: dict) -> dict:
         **c,
         "precision": precision(c),
         "recall": recall(c),
-        "f1": f_beta(c, 1.0),
-        "f2": f_beta(c, 2.0),
-        "f05": f_beta(c, 0.5),
+        "f1": _f_beta(c, 1.0),
+        "f2": _f_beta(c, 2.0),
+        "f05": _f_beta(c, 0.5),
     }

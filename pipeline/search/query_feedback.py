@@ -1,7 +1,7 @@
 from pipeline.search.query_ranker import current_year
 from pipeline.search.query_storage import load_stats, save_stats
 
-def evaluate_results(results):
+def _evaluate_results(results):
     # Penaliza query ruim
     if not results:
         return -2
@@ -25,7 +25,7 @@ def evaluate_results(results):
 def update_query_stats(query, results):
     stats = load_stats()
 
-    score = evaluate_results(results)
+    score = _evaluate_results(results)
 
     if query not in stats:
         stats[query] = {"score": 0, "uses": 0}

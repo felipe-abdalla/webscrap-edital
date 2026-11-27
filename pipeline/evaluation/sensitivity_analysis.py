@@ -65,7 +65,7 @@ VARIANTS = {
                        "fomento": 2, "subvenção": 2, "pesquisa": 1, "startup": 1, "bolsa": 1}},
 }
 
-def run_variants(snapshot, labels, contents, out_dir):
+def _run_variants(snapshot, labels, contents, out_dir):
     rows = []
     for name, overrides in VARIANTS.items():
         cfg = with_overrides(BASE, overrides)
@@ -88,14 +88,14 @@ def _split(param: str) -> tuple[str, str | None]:
         return path, key
     return param, None
 
-def override(base: HeuristicConfig, param: str, value) -> HeuristicConfig:
+def _override(base: HeuristicConfig, param: str, value) -> HeuristicConfig:
     path, key = _split(param)
     if key is not None:
         group, name = path.split(".")
         value = {**getattr(getattr(base, group), name), key: value}
     return with_overrides(base, {path: value})
 
-def current_value(base: HeuristicConfig, param: str):
+def _current_value(base: HeuristicConfig, param: str):
     path, key = _split(param)
     group, name = path.split(".")
     value = getattr(getattr(base, group), name)
@@ -109,20 +109,20 @@ def _flatten(results: dict) -> dict:
                 row[f"{stage}.{key}"] = m[key]
     return row
 
-def sweep(snapshot: dict, labels: dict, contents: dict, param: str, values: list,
+def _sweep(snapshot: dict, labels: dict, contents: dict, param: str, values: list,
           base: HeuristicConfig = DEFAULT) -> list[dict]:
     base_features = extract_features(snapshot, base, contents) if param in THRESHOLDS else None
     rows = []
 
     for value in values:
-        cfg = override(base, param, value)
+        cfg = _override(base, param, value)
         features = base_features or extract_features(snapshot, cfg, contents)
         rows.append({"value": value, **_flatten(evaluate_stages(features, labels, cfg))})
 
     return rows
 
 # Listing: perder edital é o erro caro; F0.5 só desempata
-def score_key(stage: str, column: str, max_wrong: int):
+def _score_key(stage: str, column: str, max_wrong: int):
     """Chave de comparação: maior é melhor. Tuplas comparam elemento a elemento"""
 
     if stage in ("listing", "deadline_date"):
@@ -131,7 +131,7 @@ def score_key(stage: str, column: str, max_wrong: int):
         return lambda r: (r["end_to_end.fp"] <= max_wrong, -r["editais_perdidos.lost"], r[column])
     return lambda r: (r[column],)
 
-def plateau_center(rows: list[dict], key) -> dict:
+def _plateau_center(rows: list[dict], key) -> dict:
     """Entre as linhas empatadas na melhor chave, a do meio (mais robusta que a primeira)"""
 
     best = max(key(r) for r in rows)
@@ -142,7 +142,7 @@ def summarize(rows: list[dict], column: str, stage: str, current) -> dict:
     """Uma linha do impact.csv: valor atual contra valor sugerido"""
 
     now = next(r for r in rows if r["value"] == current)
-    best = plateau_center(rows, score_key(stage, column, now["end_to_end.fp"]))
+    best = _plateau_center(rows, _score_key(stage, column, now["end_to_end.fp"]))
     values = [r[column] for r in rows]
     e2e = [r["end_to_end.f1"] for r in rows]
 
@@ -167,7 +167,7 @@ def write_rows(path: Path, rows: list[dict]):
         writer.writeheader()
         writer.writerows(rows)
 
-def plot(path: Path, param: str, rows: list[dict], column: str, current):
+def _plot(path: Path, param: str, rows: list[dict], column: str, current):
     xs = [r["value"] for r in rows]
 
     plt.figure(figsize=(6, 4))
@@ -194,7 +194,7 @@ def main():
     labels = load_labels(run_dir)
     contents = load_contents(snapshot)
     if "--variants" in sys.argv:
-        run_variants(snapshot, labels, contents, run_dir / "variants")
+        _run_variants(snapshot, labels, contents, run_dir / "variants")
         return
     out_dir = run_dir / "sensitivity_base"
 
@@ -203,11 +203,11 @@ def main():
     for param in params:
         stage, metric = TARGETS[param.split(".")[0]]
         column = f"{stage}.{metric}"
-        current = current_value(BASE, param)
+        current = _current_value(BASE, param)
 
-        rows = sweep(snapshot, labels, contents, param, GRID[param], BASE)
+        rows = _sweep(snapshot, labels, contents, param, GRID[param], BASE)
         write_rows(out_dir / f"{param}.csv", rows)
-        plot(out_dir / f"{param}.png", param, rows, column, current)
+        _plot(out_dir / f"{param}.png", param, rows, column, current)
 
         impact.append({"param": param, **summarize(rows, column, stage, current)})
         r = impact[-1]

@@ -107,7 +107,7 @@ def evaluate_stages(features: list[dict], labels: dict, cfg: HeuristicConfig = D
 
     return results
 
-def write_features(run_dir: Path, features: list[dict]):
+def _write_features(run_dir: Path, features: list[dict]):
     with open(run_dir / "features.csv", "w", encoding="utf-8-sig", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(features[0].keys()))
         writer.writeheader()
@@ -117,7 +117,7 @@ def main():
     run_dir = Path(sys.argv[1])
 
     features = extract_features(load_snapshot(run_dir))
-    write_features(run_dir, features)
+    _write_features(run_dir, features)
 
     results = evaluate_stages(features, load_labels(run_dir))
 

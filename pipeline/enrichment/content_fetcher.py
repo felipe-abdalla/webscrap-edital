@@ -69,6 +69,3 @@ def extract_text(raw: dict) -> str:
     text = soup.get_text(separator=" ")
 
     return " ".join(text.split())
-
-def fetch_full_content(url: str) -> str:
-    return extract_text(fetch_raw(url))

@@ -13,7 +13,6 @@ import os
 import sys
 import threading
 from datetime import date, datetime, time, timedelta
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -48,13 +47,12 @@ class Updater:
     antecipa a coleta; se o servidor estava desligado no horário agendado, a
     coleta perdida é executada assim que ele voltar."""
 
-    RETRY_AFTER = timedelta(hours=1)  # espera após uma coleta que falhou
+    _RETRY_AFTER = timedelta(hours=1)  # espera após uma coleta que falhou
 
     def __init__(self, at: time, tz: ZoneInfo):
-        self.at = at
-        self.tz = tz
+        self._at = at
+        self._tz = tz
         self.running = False
-        self.last_error: str | None = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._retry_at: datetime | None = None
@@ -69,20 +67,20 @@ class Updater:
 
     def _next_slot_after(self, moment: datetime) -> datetime:
         """Primeiro horário agendado estritamente posterior a `moment`"""
-        local = moment.astimezone(self.tz)
-        slot = datetime.combine(local.date(), self.at, tzinfo=self.tz)
+        local = moment.astimezone(self._tz)
+        slot = datetime.combine(local.date(), self._at, tzinfo=self._tz)
         if slot <= local:
-            slot = datetime.combine(local.date() + timedelta(days=1), self.at, tzinfo=self.tz)
+            slot = datetime.combine(local.date() + timedelta(days=1), self._at, tzinfo=self._tz)
         return slot
 
     def next_update(self) -> datetime:
         last = self.last_collection()
-        due = self._next_slot_after(last) if last else datetime.now(self.tz)
+        due = self._next_slot_after(last) if last else datetime.now(self._tz)
         if self._retry_at and self._retry_at > due:
             return self._retry_at
         return due
 
-    def run_once(self) -> None:
+    def _run_once(self) -> None:
         if not self._lock.acquire(blocking=False):
             return  # já existe uma coleta em andamento
 
@@ -90,28 +88,26 @@ class Updater:
         try:
             log.info("Iniciando coleta agendada")
             found = EditalPipeline().run()
-            self.last_error = None
             self._retry_at = None
             log.info("Coleta concluída: %d edital(is) novo(s)", len(found))
         except Exception as e:
-            self.last_error = str(e)
-            self._retry_at = datetime.now().astimezone() + self.RETRY_AFTER
+            self._retry_at = datetime.now().astimezone() + self._RETRY_AFTER
             log.exception("Falha na coleta agendada")
         finally:
             self.running = False
             self._lock.release()
 
-    def loop(self) -> None:
+    def _loop(self) -> None:
         while not self._stop.is_set():
             wait = (self.next_update() - datetime.now().astimezone()).total_seconds()
             if wait > 0:
                 # Acorda pelo menos a cada hora para reavaliar o horário
                 self._stop.wait(min(wait, 3600))
                 continue
-            self.run_once()
+            self._run_once()
 
     def start(self) -> None:
-        threading.Thread(target=self.loop, name="webgate-updater", daemon=True).start()
+        threading.Thread(target=self._loop, name="webgate-updater", daemon=True).start()
 
 
 updater = Updater(time.fromisoformat(UPDATE_TIME), ZoneInfo(UPDATE_TIMEZONE))

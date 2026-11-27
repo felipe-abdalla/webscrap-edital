@@ -13,7 +13,7 @@ def current_year() -> str:
     return str(datetime.now(_TZ).year)
 
 
-def score_query(query: str, stats: dict) -> int:
+def _score_query(query: str, stats: dict) -> int:
     score = 0
 
     if "site:" in query:
@@ -37,6 +37,6 @@ def prioritize_queries(queries: list[str]) -> list[str]:
 
     return sorted(
         queries,
-        key=lambda q: score_query(q, stats),
+        key=lambda q: _score_query(q, stats),
         reverse=True,
     )

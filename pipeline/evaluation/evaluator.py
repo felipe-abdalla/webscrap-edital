@@ -55,7 +55,7 @@ def _read_csv(path: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 # Cria um labels.csv em branco, uma linha por item, para rotulação manual
-def init_labels(run_dir: Path, predictions: list[dict]) -> Path:
+def _init_labels(run_dir: Path, predictions: list[dict]) -> Path:
     path = run_dir / "labels.csv"
 
     with open(path, "w", encoding="utf-8-sig", newline="") as f:
@@ -67,7 +67,7 @@ def init_labels(run_dir: Path, predictions: list[dict]) -> Path:
 
     return path
 
-def evaluate(run_dir: Path) -> dict:
+def _evaluate(run_dir: Path) -> dict:
     predictions = {p["id"]: p for p in _read_csv(run_dir / "predictions.csv")}
 
     labels = {}
@@ -98,7 +98,7 @@ def evaluate(run_dir: Path) -> dict:
 
     return results
 
-def write_metrics(run_dir: Path, results: dict):
+def _write_metrics(run_dir: Path, results: dict):
     with open(run_dir / "metrics.csv", "w", encoding="utf-8-sig", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["DATA", "N", "TP", "FP", "FN", "TN",
@@ -109,7 +109,7 @@ def write_metrics(run_dir: Path, results: dict):
                              f"{m['precision']:.3f}", f"{m['recall']:.3f}",
                              f"{m['f1']:.3f}", f"{m['f2']:.3f}"])
 
-def labeled_ids(run_dirs: list[Path]) -> set[str]:
+def _labeled_ids(run_dirs: list[Path]) -> set[str]:
     """Identificadores já rotulados em outras coletas (o id deriva da URL normalizada)"""
     ids = set()
     for d in run_dirs:
@@ -129,9 +129,9 @@ def main():
 
     if not (run_dir / "labels.csv").exists():
         predictions = _read_csv(run_dir / "predictions.csv")
-        seen = labeled_ids([Path(d) for d in args.excluir])
+        seen = _labeled_ids([Path(d) for d in args.excluir])
         kept = [p for p in predictions if p["id"] not in seen]
-        path = init_labels(run_dir, kept)
+        path = _init_labels(run_dir, kept)
         if args.excluir:
             print(f"{len(predictions) - len(kept)} de {len(predictions)} itens já rotulados "
                   f"em {', '.join(args.excluir)} foram omitidos.")
@@ -141,8 +141,8 @@ def main():
     if args.excluir:
         print("[AVISO] labels.csv já existe; --excluir só atua na criação e foi ignorado")
 
-    results = evaluate(run_dir)
-    write_metrics(run_dir, results)
+    results = _evaluate(run_dir)
+    _write_metrics(run_dir, results)
 
     for task, m in results.items():
         print(f"{task:<12} n={m['n']:<3} P={m['precision']:.3f} "

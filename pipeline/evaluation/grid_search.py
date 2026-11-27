@@ -25,7 +25,7 @@ GRID = {
 
 _CACHE = {}
 
-def with_listing(features, snapshot, contents, cfg):
+def _with_listing(features, snapshot, contents, cfg):
     """Só o listing_score depende dos pesos do listing; o limiar não muda o score"""
     key = replace(cfg.listing, threshold=0)
     if key not in _CACHE:
@@ -33,7 +33,7 @@ def with_listing(features, snapshot, contents, cfg):
         _CACHE[key] = {f["id"]: listing_score(urls[f["id"]], contents[f["id"]][0], cfg.listing) for f in features}
     return [{**f, "listing_score": _CACHE[key][f["id"]]} for f in features]
 
-def grid(snapshot, labels, contents, features, base=BASE):
+def _grid(snapshot, labels, contents, features, base=BASE):
     current = {p: getattr(base.listing, p.split(".")[1]) for p in GRID}
     max_wrong = _flatten(evaluate_stages(features, labels, base))["end_to_end.fp"]
     rows = []
@@ -41,7 +41,7 @@ def grid(snapshot, labels, contents, features, base=BASE):
     for combo in product(*GRID.values()):
         params = dict(zip(GRID, combo))
         cfg = with_overrides(base, params)
-        r = _flatten(evaluate_stages(with_listing(features, snapshot, contents, cfg), labels, cfg))
+        r = _flatten(evaluate_stages(_with_listing(features, snapshot, contents, cfg), labels, cfg))
         rows.append({**params, "changed": sum(params[p] != current[p] for p in GRID),
                      "lost": r["editais_perdidos.lost"], "wrong": r["end_to_end.fp"], "f05": r["listing.f05"]})
 
@@ -49,7 +49,7 @@ def grid(snapshot, labels, contents, features, base=BASE):
     rows.sort(key=lambda r: (r["wrong"] <= max_wrong, -r["lost"], round(r["f05"], 3), -r["changed"]), reverse=True)
     return rows
 
-def cross_validate(snapshot, labels, contents, features, k=5, repeats=10, seed=0):
+def _cross_validate(snapshot, labels, contents, features, k=5, repeats=10, seed=0):
     ids = sorted(labels)
     rows = []
 
@@ -63,17 +63,17 @@ def cross_validate(snapshot, labels, contents, features, k=5, repeats=10, seed=0
             test = {i: labels[i] for i in test_ids}
 
             # A escolha usa só os rótulos de treino; a avaliação, só os de fora
-            best = grid(snapshot, train, contents, features)[0]
+            best = _grid(snapshot, train, contents, features)[0]
             chosen = with_overrides(BASE, {p: best[p] for p in GRID})
 
             for name, cfg in (("escolhida", chosen), ("base", BASE)):
-                r = _flatten(evaluate_stages(with_listing(features, snapshot, contents, cfg), test, cfg))
+                r = _flatten(evaluate_stages(_with_listing(features, snapshot, contents, cfg), test, cfg))
                 rows.append({"repeat": rep, "fold": fold, "config": name,
                              "choice": "|".join(str(best[p]) for p in GRID),
                              "lost": r["editais_perdidos.lost"], "wrong": r["end_to_end.fp"]})
     return rows
 
-def per_item(features, labels, cfg):
+def _per_item(features, labels, cfg):
     """(edital perdido, errado aceito) por item: o bootstrap reamostra itens, não métricas"""
     out = []
     for f in features:
@@ -85,7 +85,7 @@ def per_item(features, labels, cfg):
         out.append((int(lost), int(wrong)))
     return out
 
-def bootstrap(a, b, n=2000, seed=0):
+def _bootstrap(a, b, n=2000, seed=0):
     rng = random.Random(seed)
     diffs = {"lost": [], "wrong": []}
 
@@ -103,14 +103,14 @@ def main():
     features = extract_features(snapshot, BASE, contents)
     out = run_dir / "grid"
 
-    rows = grid(snapshot, labels, contents, features)
+    rows = _grid(snapshot, labels, contents, features)
     write_rows(out / "grid_listing.csv", rows)
     best = rows[0]
     print("melhor da grade:", best)
     print("empatados no topo:", sum((r["wrong"], r["lost"], round(r["f05"], 3)) ==
                                     (best["wrong"], best["lost"], round(best["f05"], 3)) for r in rows))
 
-    cv = cross_validate(snapshot, labels, contents, features)
+    cv = _cross_validate(snapshot, labels, contents, features)
     write_rows(out / "cv_listing.csv", cv)
     for name in ("base", "escolhida"):
         sel = [r for r in cv if r["config"] == name]
@@ -119,9 +119,9 @@ def main():
     print("estabilidade:", choices.most_common(3), "de", sum(choices.values()), "dobras")
 
     chosen = with_overrides(BASE, {p: best[p] for p in GRID})
-    a = per_item(with_listing(features, snapshot, contents, BASE), labels, BASE)
-    b = per_item(with_listing(features, snapshot, contents, chosen), labels, chosen)
-    print("bootstrap IC95% (escolhida - base):", bootstrap(a, b))
+    a = _per_item(_with_listing(features, snapshot, contents, BASE), labels, BASE)
+    b = _per_item(_with_listing(features, snapshot, contents, chosen), labels, chosen)
+    print("bootstrap IC95% (escolhida - base):", _bootstrap(a, b))
 
 if __name__ == "__main__":
     main()

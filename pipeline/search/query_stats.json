@@ -1,15 +1,15 @@
 {
   "edital site:cnpq.br 2026": {
-    "score": 53,
-    "uses": 15
+    "score": 58,
+    "uses": 16
   },
   "edital site:gov.br 2026": {
-    "score": 199,
-    "uses": 21
+    "score": 210,
+    "uses": 22
   },
   "edital site:capes.gov.br 2026": {
-    "score": 109,
-    "uses": 19
+    "score": 111,
+    "uses": 20
   },
   "bolsa pesquisa site:capes.gov.br 2026": {
     "score": 20,
@@ -32,20 +32,20 @@
     "uses": 12
   },
   "chamada p\u00fablica site:fapesp.br 2026": {
-    "score": 84,
-    "uses": 21
-  },
-  "bolsa pesquisa site:cnpq.br 2026": {
-    "score": 41,
-    "uses": 15
-  },
-  "chamada p\u00fablica site:gov.br 2026": {
-    "score": 131,
+    "score": 91,
     "uses": 22
   },
+  "bolsa pesquisa site:cnpq.br 2026": {
+    "score": 45,
+    "uses": 16
+  },
+  "chamada p\u00fablica site:gov.br 2026": {
+    "score": 142,
+    "uses": 23
+  },
   "financiamento inova\u00e7\u00e3o site:gov.br 2026": {
-    "score": 87,
-    "uses": 20
+    "score": 92,
+    "uses": 21
   },
   "edital tecnologia Brasil 2026": {
     "score": 138,
@@ -68,16 +68,16 @@
     "uses": 11
   },
   "edital site:fapesp.br 2026": {
-    "score": 122,
-    "uses": 20
+    "score": 133,
+    "uses": 21
   },
   "chamada p\u00fablica site:cnpq.br 2026": {
-    "score": 74,
-    "uses": 22
+    "score": 79,
+    "uses": 23
   },
   "bolsa pesquisa site:gov.br 2026": {
-    "score": 103,
-    "uses": 18
+    "score": 112,
+    "uses": 19
   },
   "bolsa pesquisa site:fapesp.br 2026": {
     "score": 25,

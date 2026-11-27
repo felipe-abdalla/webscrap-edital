@@ -25,34 +25,34 @@ class DeadlineExtractor:
 
     # No replay, "hoje" é a data da coleta (snapshot), não a data em que o código roda
     def __init__(self, today: Optional[datetime] = None, cfg: DeadlineConfig = DEFAULT.deadline):
-        self.cfg = cfg
-        self.today_datetime = (today or datetime.now()).replace(tzinfo=None)
-        self.today_date = self.today_datetime.date()
+        self._cfg = cfg
+        self._today_datetime = (today or datetime.now()).replace(tzinfo=None)
+        self._today_date = self._today_datetime.date()
 
     # Extrair possíveis candidatos
-    def extract_candidate_sentences(self, text: str) -> List[str]:
+    def _extract_candidate_sentences(self, text: str) -> List[str]:
         sentences = re.split(r'[.\n]', text.lower())
 
         return [
             s.strip()
             for s in sentences
-            if any(keyword in s for keyword in self.cfg.keywords)
+            if any(keyword in s for keyword in self._cfg.keywords)
         ]
 
     # Extrair datas com NLP
-    def parse_date(self, text: str) -> Optional[datetime]:
+    def _parse_date(self, text: str) -> Optional[datetime]:
         return dateparser.parse(
             text,
             languages=['pt'],
             settings={
                 'PREFER_DATES_FROM': 'future',
-                'RELATIVE_BASE': self.today_datetime,
+                'RELATIVE_BASE': self._today_datetime,
                 'DATE_ORDER': 'DMY'
             }
         )
 
     # Todas as datas escritas na frase, com a posição onde começam
-    def date_matches(self, sentence: str) -> List[tuple]:
+    def _date_matches(self, sentence: str) -> List[tuple]:
         dates = []
 
         for m in _DATE_RE.finditer(sentence):
@@ -64,7 +64,7 @@ class DeadlineExtractor:
                     d = datetime(year + 2000 if year < 100 else year, int(m[5]), int(m[4]))
                 else:
                     # Sem ano explícito: o ano da coleta
-                    year = int(m[9]) if m[9] else self.today_date.year
+                    year = int(m[9]) if m[9] else self._today_date.year
                     d = datetime(year, _MONTHS[m[8]], int(m[7]))
             except ValueError:
                 continue
@@ -72,11 +72,8 @@ class DeadlineExtractor:
 
         return dates
 
-    def dates_in_sentence(self, sentence: str) -> List[datetime]:
-        return [d for d, _ in self.date_matches(sentence)]
-
     # Primeira data depois de "limite", "encerramento"...; vale a última âncora que tem data
-    def pick_by_keyword(self, sentence: str, found: List[tuple]) -> datetime:
+    def _pick_by_keyword(self, sentence: str, found: List[tuple]) -> datetime:
         best = None
 
         for anchor in _LIMIT_ANCHOR_RE.finditer(sentence):
@@ -88,7 +85,7 @@ class DeadlineExtractor:
 
 
     # Fallback com regex
-    def regex_dates(self, text: str) -> List[str]:
+    def _regex_dates(self, text: str) -> List[str]:
         patterns = [
             r'\d{1,2}/\d{1,2}/\d{2,4}',
             r'\d{4}-\d{2}-\d{2}'
@@ -102,68 +99,68 @@ class DeadlineExtractor:
         return matches
 
     # Score
-    def score_sentence(self, sentence: str) -> int:
+    def _score_sentence(self, sentence: str) -> int:
         score = 0
 
-        for keyword in self.cfg.keywords:
+        for keyword in self._cfg.keywords:
             if keyword in sentence:
-                score += self.cfg.keyword_weight
+                score += self._cfg.keyword_weight
 
-        for keyword in self.cfg.negative_keywords:
+        for keyword in self._cfg.negative_keywords:
             if keyword in sentence:
-                score += self.cfg.negative_keyword_weight
+                score += self._cfg.negative_keyword_weight
 
         if "até" in sentence or "ate" in sentence:
-            score += self.cfg.ate_weight
+            score += self._cfg.ate_weight
 
         if "encerramento" in sentence:
-            score += self.cfg.encerramento_weight
+            score += self._cfg.encerramento_weight
 
         return score
 
     # Corrigir anos quebrados
-    def normalize_year(self, date: datetime) -> datetime:
-        current_year = self.today_date.year
+    def _normalize_year(self, date: datetime) -> datetime:
+        current_year = self._today_date.year
 
-        if date.year > current_year + self.cfg.year_window:
+        if date.year > current_year + self._cfg.year_window:
             return date.replace(year=date.year - 100)
 
-        if date.year < current_year - self.cfg.year_window:
+        if date.year < current_year - self._cfg.year_window:
             return date.replace(year=date.year + 100)
 
         return date
 
     # Selecionar melhor deadline
     def extract_deadline(self, text: str) -> Dict:
-        candidates = self.extract_candidate_sentences(text)
+        candidates = self._extract_candidate_sentences(text)
         scored_dates = []
         all_dates = []
         expired_found = False
 
         for sentence in candidates:
-            if self.cfg.sentence_dates:
-                found = self.date_matches(sentence)
-                if self.cfg.date_by_keyword and len(found) > 1:
-                    parsed_date = self.pick_by_keyword(sentence, found)
+            if self._cfg.sentence_dates:
+                found = self._date_matches(sentence)
+                if self._cfg.date_by_keyword and len(found) > 1:
+                    parsed_date = self._pick_by_keyword(sentence, found)
                 else:
                     # Em "de X a Y", Y é o fim do período de inscrição
                     parsed_date = found[-1][0] if found else None
             else:
-                parsed_date = self.parse_date(sentence)
+                parsed_date = self._parse_date(sentence)
 
             if parsed_date:
-                if not self.cfg.sentence_dates:
-                    parsed_date = self.normalize_year(parsed_date)
+                if not self._cfg.sentence_dates:
+                    parsed_date = self._normalize_year(parsed_date)
 
-                score = self.score_sentence(sentence)
+                score = self._score_sentence(sentence)
 
-                if score <= self.cfg.min_sentence_score:
+                if score <= self._cfg.min_sentence_score:
                     continue
                 
                 all_dates.append((parsed_date, score, sentence))
                 
                 # Deadline expirado
-                if parsed_date.date() < self.today_date:
+                if parsed_date.date() < self._today_date:
                     expired_found = True
                     continue
 
@@ -171,27 +168,27 @@ class DeadlineExtractor:
 
         # Fallback regex
         if not scored_dates:
-            regex_matches = self.regex_dates(text)
+            regex_matches = self._regex_dates(text)
 
             for match in regex_matches:
-                parsed_date = self.parse_date(match)
+                parsed_date = self._parse_date(match)
 
                 if parsed_date:
-                    parsed_date = self.normalize_year(parsed_date)
-                    all_dates.append((parsed_date, self.cfg.regex_fallback_score, match))
+                    parsed_date = self._normalize_year(parsed_date)
+                    all_dates.append((parsed_date, self._cfg.regex_fallback_score, match))
 
                     # Também ignora expiradas no fallback
-                    if parsed_date.date() < self.today_date:
+                    if parsed_date.date() < self._today_date:
                         expired_found = True
                         continue
 
-                    scored_dates.append((parsed_date, self.cfg.regex_fallback_score, match))
+                    scored_dates.append((parsed_date, self._cfg.regex_fallback_score, match))
 
         # A data de maior score é o prazo; se já passou, o edital está encerrado
-        if self.cfg.open_from_best and all_dates:
+        if self._cfg.open_from_best and all_dates:
             best_date, best_score, best_sentence = max(all_dates, key=lambda x: x[1])
 
-            if best_date.date() < self.today_date:
+            if best_date.date() < self._today_date:
                 return {
                     "deadline": None,
                     "score": 0,

@@ -69,10 +69,10 @@ def find_deadline(extractor: DeadlineExtractor, content: str, fallback_window: i
 class EditalPipeline:
 
     def __init__(self, persist: bool = True, cfg: HeuristicConfig = DEFAULT):
-        self.cfg = cfg
-        self.persist = persist
-        self.repository = EditalRepository() if persist else None
-        self.relevance_filter = RelevanceFilter(cfg.relevance)
+        self._cfg = cfg
+        self._persist = persist
+        self._repository = EditalRepository() if persist else None
+        self._relevance_filter = RelevanceFilter(cfg.relevance)
 
     def run(self):
         return self.process(self.collect())
@@ -127,14 +127,14 @@ class EditalPipeline:
             })
 
         return save_snapshot(
-            new_run_dir(run_at), run_at, executed_queries, items, self.cfg.to_dict()
+            new_run_dir(run_at), run_at, executed_queries, items, self._cfg.to_dict()
         )
 
     # PROCESSAMENTO
     def process(self, snapshot: dict, output_file: Path | None = None) -> list[Edital]:
         run_dir: Path = snapshot["run_dir"]
         output_file = output_file or run_dir / "predictions.csv"
-        cfg = self.cfg
+        cfg = self._cfg
 
         deadline_extractor = DeadlineExtractor(today=snapshot["run_at"], cfg=cfg.deadline)
         seen_signatures = set()
@@ -164,7 +164,7 @@ class EditalPipeline:
             content, evaluation_entry["content_source"] = item_content(run_dir, item)
 
             # Evita duplicados no banco
-            if self.persist and self.repository.exists_by_url(url):
+            if self._persist and self._repository.exists_by_url(url):
                 evaluation_entry["reason"] = "url_duplicada"
                 evaluation_log.append(evaluation_entry)
                 continue
@@ -182,7 +182,7 @@ class EditalPipeline:
                 continue
 
             # Relevância
-            relevance = self.relevance_filter.is_relevant(content)
+            relevance = self._relevance_filter.is_relevant(content)
 
             evaluation_entry["relevance_pred"] = relevance["is_relevant"]
             evaluation_entry["relevance_score"] = relevance["score"]
@@ -276,8 +276,8 @@ class EditalPipeline:
                 phrase=sentence,
             )
 
-            if self.persist:
-                self.repository.save(edital)
+            if self._persist:
+                self._repository.save(edital)
 
             saved_contents.append(content)
 

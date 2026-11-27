@@ -15,7 +15,3 @@ class EditalRepository:
             statement = select(Edital).where(Edital.url == url)
             result = session.exec(statement).first()
             return result is not None
-        
-    def get_all(self):
-        with Session(engine) as session:
-            return session.exec(select(Edital)).all()
