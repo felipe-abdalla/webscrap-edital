@@ -6,7 +6,7 @@ docker exec -it postgres-editais psql -U postgres -d editais_db
 
 ## Criação do banco de dados
 docker run --name postgres-editais `
-  -e POSTGRES_PASSWORD=1234 `
+  -e POSTGRES_PASSWORD=<senha> `
   -e POSTGRES_DB=editais_db `
   -e POSTGRES_INITDB_ARGS="--auth-host=md5 --auth-local=trust" `
   -p 5433:5433 `
@@ -14,7 +14,7 @@ docker run --name postgres-editais `
 
 OU
 
-docker run --name postgres-editais -e POSTGRES_PASSWORD=1234 -e POSTGRES_DB=editais_db -e POSTGRES_INITDB_ARGS="--auth-host=md5 --auth-local=trust" -p 5433:5432 -d postgres
+docker run --name postgres-editais -e POSTGRES_PASSWORD=<senha> -e POSTGRES_DB=editais_db -e POSTGRES_INITDB_ARGS="--auth-host=md5 --auth-local=trust" -p 5433:5432 -d postgres
 
 ## Remoção de banco de dados
 docker stop postgres-editais
